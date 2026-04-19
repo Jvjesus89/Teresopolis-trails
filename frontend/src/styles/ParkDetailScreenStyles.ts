@@ -1,0 +1,33 @@
+import { StyleSheet } from 'react-native';
+import { COLORS, SPACING, RADIUS, FONTS } from '../theme';
+
+export const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: COLORS.background },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: SPACING.xxl },
+    primaryBtn: { backgroundColor: COLORS.primary, paddingHorizontal: SPACING.xxl, paddingVertical: SPACING.md, borderRadius: RADIUS.md },
+    primaryBtnText: { color: COLORS.white, fontWeight: FONTS.semibold },
+    hero: { height: 300 },
+    heroGradient: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.35)' },
+    heroBackBtn: { position: 'absolute', top: 48, left: SPACING.lg, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' },
+    heroContent: { position: 'absolute', bottom: SPACING.xxl, left: SPACING.lg, right: SPACING.lg },
+    heroTitle: { fontSize: 28, fontWeight: FONTS.bold, color: COLORS.white, marginBottom: SPACING.xs },
+    heroLocation: { fontSize: 15, color: 'rgba(255,255,255,0.9)' },
+    content: { padding: SPACING.lg },
+    card: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.border, marginBottom: SPACING.lg },
+    cardTitle: { fontSize: 17, fontWeight: FONTS.semibold, color: COLORS.text, marginBottom: SPACING.lg },
+    descText: { fontSize: 14, color: COLORS.textSecondary, lineHeight: 22 },
+    trailItem: { flexDirection: 'row', gap: SPACING.md, padding: SPACING.md, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, marginBottom: SPACING.md },
+    trailThumb: { width: 80, height: 80, borderRadius: RADIUS.md },
+    trailName: { fontSize: 15, fontWeight: FONTS.semibold, color: COLORS.text, flex: 1, marginRight: SPACING.sm },
+    trailDesc: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 4, lineHeight: 16 },
+    trailMeta: { fontSize: 11, color: COLORS.textMuted, marginBottom: SPACING.sm },
+    badge: { paddingHorizontal: SPACING.sm, paddingVertical: 2, borderRadius: RADIUS.sm },
+    badgeText: { fontSize: 10, fontWeight: FONTS.semibold, textTransform: 'capitalize' },
+    infoItem: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: SPACING.lg },
+    infoLabel: { fontWeight: FONTS.semibold, fontSize: 13, color: COLORS.text, marginBottom: 2 },
+    infoValue: { fontSize: 13, color: COLORS.textMuted },
+    statsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: SPACING.sm, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
+    statsLabel: { fontSize: 14, color: COLORS.textMuted },
+    statsValue: { fontSize: 20, fontWeight: FONTS.semibold, color: COLORS.primary },
+    tipText: { fontSize: 13, color: COLORS.textSecondary, marginBottom: SPACING.sm, lineHeight: 18 },
+});

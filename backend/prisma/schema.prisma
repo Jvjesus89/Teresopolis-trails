@@ -1,0 +1,79 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id            Int        @id @default(autoincrement())
+  name          String
+  email         String     @unique
+  passwordHash  String
+  role          Role       @default(USER)
+  feedbacks     Feedback[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Park {
+  id            Int      @id @default(autoincrement())
+  name          String
+  description   String?
+  location      String   @default("Teresópolis, RJ")
+  image         String   @default("")
+  openingHours  String   @default("Todos os dias: 8h - 17h")
+  contactPhone  String?
+  contactEmail  String?
+  trails        Trail[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Trail {
+  id             Int        @id @default(autoincrement())
+  parkId         Int
+  park           Park       @relation(fields: [parkId], references: [id])
+  name           String
+  description    String?
+  difficulty     String     @default("moderada")
+  distance       Float      @default(0)
+  duration       Int        @default(0)
+  elevation      Int        @default(0)
+  image          String     @default("")
+  isOperational  Boolean    @default(true)
+  events         Event[]
+  feedbacks      Feedback[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model Event {
+  id          Int       @id @default(autoincrement())
+  trailId     Int?
+  trail       Trail?    @relation(fields: [trailId], references: [id])
+  title       String
+  description String?
+  type        String    @default("evento especial")
+  eventDate   DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Feedback {
+  id        Int      @id @default(autoincrement())
+  trailId   Int
+  trail     Trail    @relation(fields: [trailId], references: [id])
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  rating    Int
+  comments  String?
+  createdAt DateTime @default(now())
+}
