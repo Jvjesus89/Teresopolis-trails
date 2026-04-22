@@ -146,66 +146,78 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar hidden={true} />
+    <View style={styles.rootWrapper}>
+      <SafeAreaView style={styles.container}>
+        <StatusBar hidden={true} />
 
-      {/* Cabeçalho */}
-      {screen.name !== 'Admin' && (
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            {(screen.name === 'TrailDetail' || screen.name === 'ParkDetail') ? (
-              <TouchableOpacity onPress={goBackToTab} style={styles.headerBackBtn}>
-                <Ionicons name="chevron-back" size={22} color={COLORS.text} />
-              </TouchableOpacity>
-            ) : (
-              <Ionicons name="trail-sign" size={22} color={COLORS.primary} />
-            )}
-            <Text style={styles.headerTitle}>Guia de Trilhas</Text>
+        {/* Cabeçalho */}
+        {screen.name !== 'Admin' && (
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              {(screen.name === 'TrailDetail' || screen.name === 'ParkDetail') ? (
+                <TouchableOpacity onPress={goBackToTab} style={styles.headerBackBtn}>
+                  <Ionicons name="chevron-back" size={22} color={COLORS.text} />
+                </TouchableOpacity>
+              ) : (
+                <Ionicons name="trail-sign" size={22} color={COLORS.primary} />
+              )}
+              <Text style={styles.headerTitle}>Guia de Trilhas</Text>
+            </View>
           </View>
-        </View>
-      )}
+        )}
 
-      {/* Conteúdo */}
-      <View style={styles.content}>
-        {renderScreen()}
-      </View>
-
-      {/* Navegação Inferior */}
-      {screen.name !== 'Admin' && (
-        <View style={styles.bottomNav}>
-          {getTabs(user).map(tab => {
-            const isActive = activeTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                style={styles.navItem}
-                onPress={() => handleTabPress(tab.id)}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.navIconBox, isActive && styles.navIconBoxActive]}>
-                  <Ionicons
-                    name={isActive ? tab.icon : (`${tab.icon}-outline` as keyof typeof Ionicons.glyphMap)}
-                    size={22}
-                    color={isActive ? COLORS.primary : COLORS.textLight}
-                  />
-                </View>
-                <Text style={[styles.navText, isActive && styles.navTextActive]}>
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        {/* Conteúdo */}
+        <View style={styles.content}>
+          {renderScreen()}
         </View>
-      )}
-    </SafeAreaView>
+
+        {/* Navegação Inferior */}
+        {screen.name !== 'Admin' && (
+          <View style={styles.bottomNav}>
+            {getTabs(user).map(tab => {
+              const isActive = activeTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={styles.navItem}
+                  onPress={() => handleTabPress(tab.id)}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.navIconBox, isActive && styles.navIconBoxActive]}>
+                    <Ionicons
+                      name={isActive ? tab.icon : (`${tab.icon}-outline` as keyof typeof Ionicons.glyphMap)}
+                      size={22}
+                      color={isActive ? COLORS.primary : COLORS.textLight}
+                    />
+                  </View>
+                  <Text style={[styles.navText, isActive && styles.navTextActive]}>
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rootWrapper: {
+    flex: 1,
+    backgroundColor: Platform.OS === 'web' ? '#e2e8f0' : COLORS.white,
+  },
   container: {
     flex: 1,
     backgroundColor: COLORS.white,
     paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    maxWidth: Platform.OS === 'web' ? 480 : '100%',
+    width: '100%',
+    alignSelf: 'center',
+    shadowColor: '#000',
+    shadowOpacity: Platform.OS === 'web' ? 0.1 : 0,
+    shadowRadius: 20,
   },
   header: {
     flexDirection: 'row',
