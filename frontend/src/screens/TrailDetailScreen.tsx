@@ -25,14 +25,19 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
     const [userComment, setUserComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
+    // MOCK UserId for demo auth
+    const userId = 2;
+    const [isFavorite, setIsFavorite] = useState(false);
+
     useEffect(() => {
         const load = async () => {
             try {
-                const [ts, ps, es, rs] = await Promise.all([
+                const [ts, ps, es, rs, favs] = await Promise.all([
                     fetch(`${API_URL}/trails`).then(r => r.json()),
                     fetch(`${API_URL}/parks`).then(r => r.json()),
                     fetch(`${API_URL}/events`).then(r => r.json()),
-                    fetch(`${API_URL}/trails/${trailId}/feedbacks`).then(r => r.json())
+                    fetch(`${API_URL}/trails/${trailId}/feedbacks`).then(r => r.json()),
+                    fetch(`${API_URL}/users/${userId}/favorites`).then(r => r.json()).catch(() => [])
                 ]);
                 const t = Array.isArray(ts) ? ts.find((x: any) => String(x.id) === String(trailId)) : null;
                 setTrail(t);
@@ -41,6 +46,7 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
                 }
                 setTrailEvents(Array.isArray(es) ? es.filter((x: any) => String(x.trailId) === String(trailId)) : []);
                 setTrailReviews(Array.isArray(rs) ? rs : []);
+                setIsFavorite(Array.isArray(favs) && favs.some((f: any) => String(f.id) === String(trailId)));
             } catch (e) {
                 console.error(e);
             } finally {
@@ -50,6 +56,16 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
         load();
     }, [trailId]);
 
+    const toggleFavorite = async () => {
+        try {
+            const method = isFavorite ? 'DELETE' : 'POST';
+            const resp = await fetch(`${API_URL}/users/${userId}/favorites/${trailId}`, { method });
+            if (resp.ok) setIsFavorite(!isFavorite);
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
     const submitReview = async () => {
         if (userRating === 0) {
             Alert.alert('Atenção', 'Selecione uma nota de 1 a 5 estrelas!');
@@ -57,8 +73,6 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
         }
         setSubmitting(true);
         try {
-            // Using a mock user id for the demo, since 'user' isn't natively passed in props in all screens yet
-            const userId = 2; // Temporary mock, ideally replace with Auth Context user.id
             const resp = await fetch(`${API_URL}/trails/${trailId}/feedbacks`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -108,9 +122,14 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
             {/* Hero */}
             <ImageBackground source={{ uri: trail.image || 'https://images.unsplash.com/photo-1604766038176-736d6d72d652?w=800' }} style={styles.hero}>
                 <View style={styles.heroGradient} />
-                <TouchableOpacity style={styles.heroBackBtn} onPress={onBack}>
-                    <Ionicons name="chevron-back" size={24} color={COLORS.white} />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: SPACING.lg, marginTop: 40 }}>
+                    <TouchableOpacity style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: 8, borderRadius: RADIUS.full }} onPress={onBack}>
+                        <Ionicons name="chevron-back" size={24} color={COLORS.white} />
+                    </TouchableOpacity>
+                    <TouchableOpacity style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: 8, borderRadius: RADIUS.full }} onPress={toggleFavorite}>
+                        <Ionicons name={isFavorite ? "heart" : "heart-outline"} size={24} color={isFavorite ? COLORS.red : COLORS.white} />
+                    </TouchableOpacity>
+                </View>
             </ImageBackground>
 
             {/* Info Card overlapping hero */}
