@@ -15,6 +15,7 @@ import ParkDetailScreen from './src/screens/ParkDetailScreen';
 import EventsScreen from './src/screens/EventsScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import AdminScreen from './src/screens/AdminScreen';
 
 type Screen =
   | { name: 'Home' }
@@ -23,22 +24,30 @@ type Screen =
   | { name: 'Parques' }
   | { name: 'ParkDetail'; params: { parkId: string } }
   | { name: 'Eventos' }
-  | { name: 'Perfil' };
+  | { name: 'Perfil' }
+  | { name: 'Admin' };
 
-type TabId = 'Home' | 'Trilhas' | 'Parques' | 'Eventos' | 'Perfil';
+type TabId = 'Home' | 'Trilhas' | 'Parques' | 'Eventos' | 'Perfil' | 'Admin';
 
-const tabs: { id: TabId; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
-  { id: 'Home', icon: 'home', label: 'Início' },
-  { id: 'Trilhas', icon: 'map', label: 'Trilhas' },
-  { id: 'Parques', icon: 'leaf', label: 'Parques' },
-  { id: 'Eventos', icon: 'calendar', label: 'Eventos' },
-  { id: 'Perfil', icon: 'person', label: 'Perfil' },
-];
+const getTabs = (user: LoggedInUser | null) => {
+  const baseTabs: { id: TabId; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
+    { id: 'Home', icon: 'home', label: 'Início' },
+    { id: 'Trilhas', icon: 'map', label: 'Trilhas' },
+    { id: 'Parques', icon: 'leaf', label: 'Parques' },
+    { id: 'Eventos', icon: 'calendar', label: 'Eventos' },
+    { id: 'Perfil', icon: 'person', label: 'Perfil' },
+  ];
+  if (user?.role === 'ADMIN') {
+    baseTabs.push({ id: 'Admin', icon: 'settings', label: 'Admin' });
+  }
+  return baseTabs;
+};
 
 export type LoggedInUser = {
   id: number;
   name: string;
   email: string;
+  role?: string;
 };
 
 export default function App() {
@@ -49,6 +58,7 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS === 'android') {
       NavigationBar.setVisibilityAsync('hidden');
+      NavigationBar.setBehaviorAsync('overlay-swipe');
     }
   }, []);
 
@@ -79,6 +89,10 @@ export default function App() {
       case 'Perfil':
         setScreen({ name: 'Perfil' });
         setActiveTab('Perfil');
+        break;
+      case 'Admin':
+        setScreen({ name: 'Admin' });
+        setActiveTab('Admin');
         break;
     }
   };
@@ -119,6 +133,8 @@ export default function App() {
         ) : (
           <LoginScreen onNavigate={navigate} onLogin={(u) => setUser(u)} />
         );
+      case 'Admin':
+        return <AdminScreen onNavigate={navigate} user={user} />;
       default:
         return <HomeScreen onNavigate={navigate} />;
     }
@@ -133,50 +149,54 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <StatusBar hidden={true} />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          {(screen.name === 'TrailDetail' || screen.name === 'ParkDetail') ? (
-            <TouchableOpacity onPress={goBackToTab} style={styles.headerBackBtn}>
-              <Ionicons name="chevron-back" size={22} color={COLORS.text} />
-            </TouchableOpacity>
-          ) : (
-            <Ionicons name="trail-sign" size={22} color={COLORS.primary} />
-          )}
-          <Text style={styles.headerTitle}>Guia de Trilhas</Text>
+      {/* Cabeçalho */}
+      {screen.name !== 'Admin' && (
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            {(screen.name === 'TrailDetail' || screen.name === 'ParkDetail') ? (
+              <TouchableOpacity onPress={goBackToTab} style={styles.headerBackBtn}>
+                <Ionicons name="chevron-back" size={22} color={COLORS.text} />
+              </TouchableOpacity>
+            ) : (
+              <Ionicons name="trail-sign" size={22} color={COLORS.primary} />
+            )}
+            <Text style={styles.headerTitle}>Guia de Trilhas</Text>
+          </View>
         </View>
-      </View>
+      )}
 
-      {/* Content */}
+      {/* Conteúdo */}
       <View style={styles.content}>
         {renderScreen()}
       </View>
 
-      {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
-        {tabs.map(tab => {
-          const isActive = activeTab === tab.id;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              style={styles.navItem}
-              onPress={() => handleTabPress(tab.id)}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.navIconBox, isActive && styles.navIconBoxActive]}>
-                <Ionicons
-                  name={isActive ? tab.icon : (`${tab.icon}-outline` as keyof typeof Ionicons.glyphMap)}
-                  size={22}
-                  color={isActive ? COLORS.primary : COLORS.textLight}
-                />
-              </View>
-              <Text style={[styles.navText, isActive && styles.navTextActive]}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {/* Navegação Inferior */}
+      {screen.name !== 'Admin' && (
+        <View style={styles.bottomNav}>
+          {getTabs(user).map(tab => {
+            const isActive = activeTab === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                style={styles.navItem}
+                onPress={() => handleTabPress(tab.id)}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.navIconBox, isActive && styles.navIconBoxActive]}>
+                  <Ionicons
+                    name={isActive ? tab.icon : (`${tab.icon}-outline` as keyof typeof Ionicons.glyphMap)}
+                    size={22}
+                    color={isActive ? COLORS.primary : COLORS.textLight}
+                  />
+                </View>
+                <Text style={[styles.navText, isActive && styles.navTextActive]}>
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
     </SafeAreaView>
   );
 }

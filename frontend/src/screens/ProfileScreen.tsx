@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, FONTS } from '../theme';
 import { styles } from '../styles/ProfileScreenStyles';
-import { trails, parks, reviews, events } from '../data/mockData';
+import { events } from '../data/mockData';
 
 type Props = {
     onNavigate: (screen: string, params?: any) => void;
@@ -11,18 +11,44 @@ type Props = {
     onLogout?: () => void;
 };
 
+const API_URL = 'https://teresopolis-trails-1.onrender.com';
+
 export default function ProfileScreen({ onNavigate, user, onLogout }: Props) {
     const [activeTab, setActiveTab] = useState<'favorites' | 'reviews' | 'notifications'>('favorites');
+    const [favoriteTrails, setFavoriteTrails] = useState<any[]>([]);
+    const [userReviews, setUserReviews] = useState<any[]>([]);
+    const [loading, setLoading] = useState(false);
 
-    // Currently mocked favorite trails since db doesn't persist favorites yet for user, 
-    // but we dynamically use name and email from the actual user!
-    const mockFavorites = ['t1', 't2'];
-    const favoriteTrails = trails.filter(t => mockFavorites.includes(t.id));
-    const userReviews = reviews.filter(r => r.userId === user.id); // works dynamically if we have user IDs matched!
+    useEffect(() => {
+        const loadData = async () => {
+            setLoading(true);
+            try {
+                // Fetch favoritos reais
+                const favRes = await fetch(`${API_URL}/users/${user.id}/favorites`);
+                if (favRes.ok) {
+                    const favs = await favRes.json();
+                    setFavoriteTrails(Array.isArray(favs) ? favs : []);
+                }
 
-    // Generate notifications from favorite trails events
-    const notifications = mockFavorites.flatMap(trailId => {
-        return events.filter(e => e.trailId === trailId).map(event => ({
+                // Fetch reviews reais
+                const revRes = await fetch(`${API_URL}/users/${user.id}/feedbacks`);
+                if (revRes.ok) {
+                    const revs = await revRes.json();
+                    setUserReviews(Array.isArray(revs) ? revs : []);
+                }
+            } catch (e) {
+                console.error("Erro carregando profile data", e);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadData();
+    }, [user.id]);
+
+    // Mock das notificações utilizando os IDs das trails retornadas (agora verdadeiras)
+    const notifications = favoriteTrails.flatMap(trail => {
+        // IDs ainda podem não bater os das mocks (events é do mockData)
+        return events.filter(e => String(e.trailId) === String(trail.id)).map(event => ({
             id: `n${event.id}`,
             message: `Novo evento na trilha favoritada: ${event.title}`,
             eventId: event.id,
@@ -90,114 +116,106 @@ export default function ProfileScreen({ onNavigate, user, onLogout }: Props) {
 
             {/* Tab Content */}
             <View style={styles.content}>
-                {activeTab === 'favorites' && (
-                    <View style={styles.card}>
-                        <Text style={styles.cardTitle}>Trilhas Favoritas</Text>
-                        {favoriteTrails.length > 0 ? favoriteTrails.map(trail => {
-                            const park = parks.find(p => p.id === trail.parkId);
-                            return (
-                                <TouchableOpacity
-                                    key={trail.id} style={styles.trailItem} activeOpacity={0.7}
-                                    onPress={() => onNavigate('TrailDetail', { trailId: trail.id })}
-                                >
-                                    <Image source={{ uri: trail.image }} style={styles.trailThumb} />
-                                    <View style={{ flex: 1 }}>
-                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                                            <Text style={styles.trailName} numberOfLines={1}>{trail.name}</Text>
-                                            <View style={[styles.badge, getDiffStyle(trail.difficulty)]}>
-                                                <Text style={[styles.badgeText, getDiffTextStyle(trail.difficulty)]}>{trail.difficulty}</Text>
+                {loading ? <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 20 }} /> : (
+                    <>
+                        {activeTab === 'favorites' && (
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Trilhas Favoritas</Text>
+                                {favoriteTrails.length > 0 ? favoriteTrails.map(trail => {
+                                    return (
+                                        <TouchableOpacity
+                                            key={trail.id} style={styles.trailItem} activeOpacity={0.7}
+                                            onPress={() => onNavigate('TrailDetail', { trailId: trail.id })}
+                                        >
+                                            <Image source={{ uri: trail.image || 'https://images.unsplash.com/photo-1604766038176-736d6d72d652?w=800' }} style={styles.trailThumb} />
+                                            <View style={{ flex: 1 }}>
+                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                    <Text style={styles.trailName} numberOfLines={1}>{trail.name}</Text>
+                                                    <View style={[styles.badge, getDiffStyle(trail.difficulty)]}>
+                                                        <Text style={[styles.badgeText, getDiffTextStyle(trail.difficulty)]}>{trail.difficulty || 'moderada'}</Text>
+                                                    </View>
+                                                </View>
+                                                <Text style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 4 }}>{trail.park?.name}</Text>
+                                                <Text style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: SPACING.sm }}>
+                                                    {trail.distance} km • {Math.floor((trail.duration || 0) / 60)}h {(trail.duration || 0) % 60}min
+                                                </Text>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                                    <Ionicons name="star" size={12} color={COLORS.yellow} />
+                                                    <Text style={{ fontWeight: FONTS.semibold, fontSize: 12 }}>{(trail.rating || 5).toFixed(1)}</Text>
+                                                </View>
+                                            </View>
+                                        </TouchableOpacity>
+                                    );
+                                }) : (
+                                    <View style={styles.emptyState}>
+                                        <Ionicons name="heart-outline" size={48} color={COLORS.textLight} />
+                                        <Text style={styles.emptyText}>Você ainda não favoritou nenhuma trilha</Text>
+                                        <TouchableOpacity style={styles.emptyBtn} onPress={() => onNavigate('Trilhas')}>
+                                            <Text style={styles.emptyBtnText}>Explorar Trilhas</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+                            </View>
+                        )}
+
+                        {activeTab === 'reviews' && (
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Minhas Avaliações</Text>
+                                {userReviews.length > 0 ? userReviews.map(review => {
+                                    const trailName = review.trail?.name || 'Trilha Sem Nome';
+                                    return (
+                                        <View key={review.id} style={styles.reviewItem}>
+                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                <Text style={{ fontWeight: FONTS.semibold, color: COLORS.primary }}>{trailName}</Text>
+                                                <View style={{ flexDirection: 'row', gap: 2 }}>
+                                                    {[1, 2, 3, 4, 5].map(i => (
+                                                        <Ionicons key={i} name={i <= review.rating ? 'star' : 'star-outline'} size={12} color={i <= review.rating ? COLORS.yellow : COLORS.textLight} />
+                                                    ))}
+                                                </View>
+                                            </View>
+                                            <Text style={{ fontSize: 13, color: COLORS.textSecondary, lineHeight: 18, marginBottom: SPACING.sm }}>{review.comments}</Text>
+                                            <Text style={{ fontSize: 11, color: COLORS.textMuted }}>{new Date(review.createdAt).toLocaleDateString('pt-BR')}</Text>
+                                        </View>
+                                    );
+                                }) : (
+                                    <View style={styles.emptyState}>
+                                        <Ionicons name="star-outline" size={48} color={COLORS.textLight} />
+                                        <Text style={styles.emptyText}>Você ainda não fez nenhuma avaliação</Text>
+                                        <TouchableOpacity style={styles.emptyBtn} onPress={() => onNavigate('Trilhas')}>
+                                            <Text style={styles.emptyBtnText}>Explorar Trilhas</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+                            </View>
+                        )}
+
+                        {activeTab === 'notifications' && (
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Notificações</Text>
+                                {notifications.length > 0 ? notifications.map(notif => {
+                                    return (
+                                        <View key={notif.id} style={[styles.notifItem, { backgroundColor: COLORS.blueBg, borderColor: '#BFDBFE' }]}>
+                                            <Ionicons name="notifications" size={18} color={COLORS.blue} style={{ marginTop: 2 }} />
+                                            <View style={{ flex: 1, marginLeft: SPACING.md }}>
+                                                <Text style={{ fontWeight: FONTS.medium, color: COLORS.text, marginBottom: 4 }}>{notif.message}</Text>
+                                                <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                                                    {new Date(notif.date).toLocaleDateString('pt-BR')}
+                                                </Text>
                                             </View>
                                         </View>
-                                        <Text style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 4 }}>{park?.name}</Text>
-                                        <Text style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: SPACING.sm }}>
-                                            {trail.distance} km • {Math.floor(trail.duration / 60)}h {trail.duration % 60}min
-                                        </Text>
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                            <Ionicons name="star" size={12} color={COLORS.yellow} />
-                                            <Text style={{ fontWeight: FONTS.semibold, fontSize: 12 }}>{trail.rating}</Text>
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-                            );
-                        }) : (
-                            <View style={styles.emptyState}>
-                                <Ionicons name="heart-outline" size={48} color={COLORS.textLight} />
-                                <Text style={styles.emptyText}>Você ainda não favoritou nenhuma trilha</Text>
-                                <TouchableOpacity style={styles.emptyBtn} onPress={() => onNavigate('Trilhas')}>
-                                    <Text style={styles.emptyBtnText}>Explorar Trilhas</Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-                    </View>
-                )}
-
-                {activeTab === 'reviews' && (
-                    <View style={styles.card}>
-                        <Text style={styles.cardTitle}>Minhas Avaliações</Text>
-                        {userReviews.length > 0 ? userReviews.map(review => {
-                            const trail = trails.find(t => t.id === review.trailId);
-                            const park = trail ? parks.find(p => p.id === trail.parkId) : null;
-                            return (
-                                <View key={review.id} style={styles.reviewItem}>
-                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                                        <Text style={{ fontWeight: FONTS.semibold, color: COLORS.primary }}>{trail?.name}</Text>
-                                        <View style={{ flexDirection: 'row', gap: 2 }}>
-                                            {[1, 2, 3, 4, 5].map(i => (
-                                                <Ionicons key={i} name={i <= review.rating ? 'star' : 'star-outline'} size={12} color={i <= review.rating ? COLORS.yellow : COLORS.textLight} />
-                                            ))}
-                                        </View>
-                                    </View>
-                                    <Text style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: SPACING.sm }}>{park?.name}</Text>
-                                    <Text style={{ fontSize: 13, color: COLORS.textSecondary, lineHeight: 18, marginBottom: SPACING.sm }}>{review.comment}</Text>
-                                    <Text style={{ fontSize: 11, color: COLORS.textMuted }}>{new Date(review.date).toLocaleDateString('pt-BR')}</Text>
-                                </View>
-                            );
-                        }) : (
-                            <View style={styles.emptyState}>
-                                <Ionicons name="star-outline" size={48} color={COLORS.textLight} />
-                                <Text style={styles.emptyText}>Você ainda não fez nenhuma avaliação</Text>
-                                <TouchableOpacity style={styles.emptyBtn} onPress={() => onNavigate('Trilhas')}>
-                                    <Text style={styles.emptyBtnText}>Explorar Trilhas</Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-                    </View>
-                )}
-
-                {activeTab === 'notifications' && (
-                    <View style={styles.card}>
-                        <Text style={styles.cardTitle}>Notificações</Text>
-                        {notifications.length > 0 ? notifications.map(notif => {
-                            const event = events.find(e => e.id === notif.eventId);
-                            const trail = event ? trails.find(t => t.id === event.trailId) : null;
-                            return (
-                                <View key={notif.id} style={[styles.notifItem, { backgroundColor: COLORS.blueBg, borderColor: '#BFDBFE' }]}>
-                                    <Ionicons name="notifications" size={18} color={COLORS.blue} style={{ marginTop: 2 }} />
-                                    <View style={{ flex: 1, marginLeft: SPACING.md }}>
-                                        <Text style={{ fontWeight: FONTS.medium, color: COLORS.text, marginBottom: 4 }}>{notif.message}</Text>
-                                        {trail && (
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 }}>
-                                                <Ionicons name="location" size={12} color={COLORS.textMuted} />
-                                                <Text style={{ fontSize: 12, color: COLORS.textMuted }}>{trail.name}</Text>
-                                            </View>
-                                        )}
-                                        <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
-                                            {new Date(notif.date).toLocaleDateString('pt-BR')}
+                                    );
+                                }) : (
+                                    <View style={styles.emptyState}>
+                                        <Ionicons name="notifications-outline" size={48} color={COLORS.textLight} />
+                                        <Text style={styles.emptyText}>Nenhuma notificação ainda</Text>
+                                        <Text style={{ fontSize: 12, color: COLORS.textMuted, textAlign: 'center' }}>
+                                            Favorite trilhas no app para receber notificações
                                         </Text>
                                     </View>
-                                </View>
-                            );
-                        }) : (
-                            <View style={styles.emptyState}>
-                                <Ionicons name="notifications-outline" size={48} color={COLORS.textLight} />
-                                <Text style={styles.emptyText}>Nenhuma notificação ainda</Text>
-                                <Text style={{ fontSize: 12, color: COLORS.textMuted, textAlign: 'center' }}>
-                                    Favorite trilhas para receber notificações sobre eventos
-                                </Text>
+                                )}
                             </View>
                         )}
-                    </View>
-                )}
+                    </>)}
             </View>
 
             <View style={{ height: 100 }} />
@@ -215,4 +233,3 @@ function getDiffTextStyle(d: string) {
     if (d === 'moderada') return { color: COLORS.textSecondary };
     return { color: COLORS.red };
 }
-

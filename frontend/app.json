@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "frontend",
+    "name": "Guia Trilhas",
     "slug": "frontend",
     "version": "1.0.0",
     "platforms": [
@@ -27,10 +27,16 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "softwareKeyboardLayoutMode": "pan",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.jvjesus89.teresopolistrails"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "fd7d0a71-8450-4f89-9e8f-bdd000216269"
+      }
     }
   }
 }

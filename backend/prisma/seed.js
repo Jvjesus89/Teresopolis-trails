@@ -149,7 +149,13 @@ async function main() {
         }
     }
 
-    // 4. Usuário de teste + Feedbacks
+    // 4. Usuários: Admin + Teste + Feedbacks
+    const adminUser = await prisma.user.upsert({
+        where: { email: 'admin' },
+        update: { role: 'ADMIN' },
+        create: { name: 'Administrador', email: 'admin', passwordHash: 'admin', role: 'ADMIN' },
+    });
+
     const testUser = await prisma.user.upsert({
         where: { email: 'teste@exemplo.com' },
         update: {},

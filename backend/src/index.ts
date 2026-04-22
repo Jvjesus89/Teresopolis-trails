@@ -18,15 +18,15 @@ app.get('/trails', async (req, res) => {
       },
     });
 
-    // Attach computed rating & reviewCount
-    const result = trails.map(t => {
-      const ratings = t.feedbacks.map(f => f.rating);
-      const avg = ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+    // Anexar avaliação calculada e quantidade de avaliações
+    const result = trails.map((t: any) => {
+      const { feedbacks, ...rest } = t;
+      const ratings = feedbacks.map((f: { rating: number }) => f.rating);
+      const avg = ratings.length > 0 ? ratings.reduce((a: number, b: number) => a + b, 0) / ratings.length : 0;
       return {
-        ...t,
+        ...rest,
         rating: Math.round(avg * 10) / 10,
         reviewCount: ratings.length,
-        feedbacks: undefined, // remove raw feedbacks from response
       };
     });
 
@@ -98,6 +98,50 @@ app.get('/events', async (req, res) => {
     console.error(err);
     res.status(500).json({ error: 'Erro ao buscar eventos' });
   }
+});
+
+// ---- Admin CRUD Endpoints ----
+app.post('/parks', async (req, res) => {
+  try {
+    const park = await prisma.park.create({ data: req.body });
+    res.json(park);
+  } catch (err) { res.status(500).json({ error: 'Erro ao criar parque' }); }
+});
+app.put('/parks/:id', async (req, res) => {
+  try {
+    const park = await prisma.park.update({ where: { id: Number(req.params.id) }, data: req.body });
+    res.json(park);
+  } catch (err) { res.status(500).json({ error: 'Erro ao atualizar parque' }); }
+});
+
+app.post('/trails', async (req, res) => {
+  try {
+    const data = { ...req.body, parkId: req.body.parkId ? Number(req.body.parkId) : undefined, distance: req.body.distance ? Number(req.body.distance) : undefined, duration: req.body.duration ? Number(req.body.duration) : undefined, elevation: req.body.elevation ? Number(req.body.elevation) : undefined };
+    const trail = await prisma.trail.create({ data });
+    res.json(trail);
+  } catch (err) { res.status(500).json({ error: 'Erro ao criar trilha' }); }
+});
+app.put('/trails/:id', async (req, res) => {
+  try {
+    const data = { ...req.body, parkId: req.body.parkId ? Number(req.body.parkId) : undefined, distance: req.body.distance ? Number(req.body.distance) : undefined, duration: req.body.duration ? Number(req.body.duration) : undefined, elevation: req.body.elevation ? Number(req.body.elevation) : undefined };
+    const trail = await prisma.trail.update({ where: { id: Number(req.params.id) }, data });
+    res.json(trail);
+  } catch (err) { res.status(500).json({ error: 'Erro ao atualizar trilha' }); }
+});
+
+app.post('/events', async (req, res) => {
+  try {
+    const data = { ...req.body, trailId: req.body.trailId ? Number(req.body.trailId) : null, eventDate: req.body.eventDate ? new Date(req.body.eventDate) : new Date() };
+    const event = await prisma.event.create({ data });
+    res.json(event);
+  } catch (err) { res.status(500).json({ error: 'Erro ao criar evento' }); }
+});
+app.put('/events/:id', async (req, res) => {
+  try {
+    const data = { ...req.body, trailId: req.body.trailId ? Number(req.body.trailId) : null, eventDate: req.body.eventDate ? new Date(req.body.eventDate) : undefined };
+    const event = await prisma.event.update({ where: { id: Number(req.params.id) }, data });
+    res.json(event);
+  } catch (err) { res.status(500).json({ error: 'Erro ao atualizar evento' }); }
 });
 
 // ---- Feedbacks ----
@@ -180,4 +224,43 @@ app.post('/register', async (req, res) => {
     console.error(err);
     res.status(500).json({ error: 'Erro ao criar conta' });
   }
+});
+
+// ---- User Favorites & Feedbacks ----
+app.get('/users/:id/favorites', async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: Number(req.params.id) },
+      include: { favoriteTrails: { include: { park: { select: { name: true } } } } }
+    });
+    res.json(user?.favoriteTrails || []);
+  } catch (err) { res.status(500).json({ error: 'Erro ao listar favoritos' }); }
+});
+app.post('/users/:id/favorites/:trailId', async (req, res) => {
+  try {
+    const user = await prisma.user.update({
+      where: { id: Number(req.params.id) },
+      data: { favoriteTrails: { connect: { id: Number(req.params.trailId) } } }
+    });
+    res.json(user);
+  } catch (err) { res.status(500).json({ error: 'Erro ao favoritar' }); }
+});
+app.delete('/users/:id/favorites/:trailId', async (req, res) => {
+  try {
+    const user = await prisma.user.update({
+      where: { id: Number(req.params.id) },
+      data: { favoriteTrails: { disconnect: { id: Number(req.params.trailId) } } }
+    });
+    res.json(user);
+  } catch (err) { res.status(500).json({ error: 'Erro ao desfavoritar' }); }
+});
+app.get('/users/:id/feedbacks', async (req, res) => {
+  try {
+    const feedbacks = await prisma.feedback.findMany({
+      where: { userId: Number(req.params.id) },
+      include: { trail: { select: { id: true, name: true, image: true, parkId: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(feedbacks);
+  } catch (err) { res.status(500).json({ error: 'Erro ao listar avaliações' }); }
 });

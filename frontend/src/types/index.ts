@@ -4,8 +4,8 @@ export interface Trail {
     parkId: string;
     difficulty: 'fácil' | 'moderada' | 'difícil';
     distance: number; // km
-    duration: number; // minutes
-    elevation: number; // meters
+    duration: number; // minutos
+    elevation: number; // metros
     description: string;
     image: string;
     rating: number;

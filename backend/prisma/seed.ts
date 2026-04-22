@@ -1,13 +1,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient({
-    datasources: {
-        db: {
-            url: process.env.DATABASE_URL
-        }
-    }
-});
+const prisma = new PrismaClient();
 
 async function main() {
     console.log('Iniciando o Seed do Banco de Dados...');
@@ -161,7 +155,7 @@ async function main() {
 
     // 3. Eventos
     const allTrails = await prisma.trail.findMany();
-    const getTrailId = (name: string) => allTrails.find(t => t.name.includes(name))?.id;
+    const getTrailId = (name: string) => allTrails.find((t: any) => t.name.includes(name))?.id;
 
     const eventsData = [
         {
@@ -210,7 +204,18 @@ async function main() {
         }
     }
 
-    // 4. Usuário de teste + Feedbacks
+    // 4. Usuários: Admin + Teste + Feedbacks
+    const adminUser = await prisma.user.upsert({
+        where: { email: 'admin' },
+        update: { role: 'ADMIN' },
+        create: {
+            name: 'Administrador',
+            email: 'admin',
+            passwordHash: 'admin',
+            role: 'ADMIN',
+        },
+    });
+
     const testUser = await prisma.user.upsert({
         where: { email: 'teste@exemplo.com' },
         update: {},
@@ -229,7 +234,7 @@ async function main() {
     ];
 
     for (const f of feedbacksData) {
-        const trail = allTrails.find(t => t.name.includes(f.trailName));
+        const trail = allTrails.find((t: any) => t.name.includes(f.trailName));
         if (trail) {
             const exists = await prisma.feedback.findFirst({ where: { trailId: trail.id, userId: testUser.id } });
             if (!exists) {

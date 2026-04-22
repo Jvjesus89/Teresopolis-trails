@@ -18,7 +18,7 @@ export default function LoginScreen({ onNavigate, onLogin }: Props) {
     const [regPassword, setRegPassword] = useState('');
     const [loading, setLoading] = useState(false);
 
-    const API_URL = 'http://192.168.1.109:3001';
+    const API_URL = 'https://teresopolis-trails-1.onrender.com';
 
     const handleLogin = async () => {
         if (!loginEmail || !loginPassword) {
