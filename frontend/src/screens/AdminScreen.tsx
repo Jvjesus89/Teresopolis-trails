@@ -68,6 +68,23 @@ export default function AdminScreen({ onNavigate, user }: Props) {
     };
 
     const handleSave = async () => {
+        if (!formData.name && (viewMode === 'Parques' || viewMode === 'Trilhas')) {
+            Alert.alert('Atenção', 'O campo Nome é obrigatório!');
+            return;
+        }
+        if (!formData.title && viewMode === 'Eventos') {
+            Alert.alert('Atenção', 'O campo Título é obrigatório!');
+            return;
+        }
+        if (viewMode === 'Trilhas' && !formData.parkId) {
+            Alert.alert('Atenção', 'Para salvar uma Trilha, você deve selecionar uma bolha (chip) de Parque acima para vinculá-la!');
+            return;
+        }
+        if (viewMode === 'Eventos' && !formData.eventDate) {
+            Alert.alert('Atenção', 'Você precisa informar a Data do Evento antes de salvar!');
+            return;
+        }
+
         setLoading(true);
         let endpoint = '';
         const method = formData.id ? 'PUT' : 'POST';
@@ -95,6 +112,36 @@ export default function AdminScreen({ onNavigate, user }: Props) {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleDelete = async () => {
+        Alert.alert('Confirmação', 'Excluir registro?', [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+                text: 'Excluir', style: 'destructive', onPress: async () => {
+                    setLoading(true);
+                    let endpoint = '';
+                    if (viewMode === 'Parques') endpoint = `/parks/${formData.id}`;
+                    if (viewMode === 'Trilhas') endpoint = `/trails/${formData.id}`;
+                    if (viewMode === 'Eventos') endpoint = `/events/${formData.id}`;
+
+                    try {
+                        const resp = await fetch(`${API_URL}${endpoint}`, { method: 'DELETE' });
+                        if (resp.ok) {
+                            Alert.alert('Sucesso', 'Excluído com sucesso!');
+                            setIsEditing(false);
+                            loadData(viewMode);
+                        } else {
+                            Alert.alert('Falha', 'Não foi possível excluir.');
+                        }
+                    } catch (e) {
+                        console.error(e);
+                    } finally {
+                        setLoading(false);
+                    }
+                }
+            }
+        ]);
     };
 
     const renderMenu = () => (
@@ -238,6 +285,12 @@ export default function AdminScreen({ onNavigate, user }: Props) {
                 <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
                     {loading ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveBtnText}>Salvar {viewMode}</Text>}
                 </TouchableOpacity>
+
+                {formData.id && (
+                    <TouchableOpacity style={[styles.saveBtn, { backgroundColor: COLORS.red, marginTop: SPACING.md }]} onPress={handleDelete}>
+                        {loading ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveBtnText}>Excluir {viewMode}</Text>}
+                    </TouchableOpacity>
+                )}
             </View>
         );
     };

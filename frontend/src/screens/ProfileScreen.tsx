@@ -3,7 +3,6 @@ import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator } fr
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, FONTS } from '../theme';
 import { styles } from '../styles/ProfileScreenStyles';
-import { events } from '../data/mockData';
 
 type Props = {
     onNavigate: (screen: string, params?: any) => void;
@@ -17,6 +16,7 @@ export default function ProfileScreen({ onNavigate, user, onLogout }: Props) {
     const [activeTab, setActiveTab] = useState<'favorites' | 'reviews' | 'notifications'>('favorites');
     const [favoriteTrails, setFavoriteTrails] = useState<any[]>([]);
     const [userReviews, setUserReviews] = useState<any[]>([]);
+    const [allEvents, setAllEvents] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
@@ -36,6 +36,13 @@ export default function ProfileScreen({ onNavigate, user, onLogout }: Props) {
                     const revs = await revRes.json();
                     setUserReviews(Array.isArray(revs) ? revs : []);
                 }
+
+                // Fetch eventos para cruzar com trilhas favoritas
+                const evRes = await fetch(`${API_URL}/events`);
+                if (evRes.ok) {
+                    const evs = await evRes.json();
+                    setAllEvents(Array.isArray(evs) ? evs : []);
+                }
             } catch (e) {
                 console.error("Erro carregando profile data", e);
             } finally {
@@ -45,15 +52,14 @@ export default function ProfileScreen({ onNavigate, user, onLogout }: Props) {
         loadData();
     }, [user.id]);
 
-    // Mock das notificações utilizando os IDs das trails retornadas (agora verdadeiras)
+    // Cruza trilhas favoritas com os eventos na base
     const notifications = favoriteTrails.flatMap(trail => {
-        // IDs ainda podem não bater os das mocks (events é do mockData)
-        return events.filter(e => String(e.trailId) === String(trail.id)).map(event => ({
+        return allEvents.filter(e => String(e.trailId) === String(trail.id)).map(event => ({
             id: `n${event.id}`,
             message: `Novo evento na trilha favoritada: ${event.title}`,
             eventId: event.id,
             trailId: event.trailId,
-            date: event.date,
+            date: event.eventDate,
             read: false,
         }));
     });

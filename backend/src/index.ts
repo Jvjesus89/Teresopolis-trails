@@ -144,6 +144,35 @@ app.put('/events/:id', async (req, res) => {
   } catch (err) { res.status(500).json({ error: 'Erro ao atualizar evento' }); }
 });
 
+app.delete('/parks/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const trails = await prisma.trail.findMany({ where: { parkId: id } });
+    await prisma.event.deleteMany({ where: { trailId: { in: trails.map(t => t.id) } } });
+    await prisma.feedback.deleteMany({ where: { trailId: { in: trails.map(t => t.id) } } });
+    await prisma.trail.deleteMany({ where: { parkId: id } });
+    await prisma.park.delete({ where: { id } });
+    res.json({ message: 'Deleted' });
+  } catch (err) { res.status(500).json({ error: 'Erro' }); }
+});
+
+app.delete('/trails/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    await prisma.event.deleteMany({ where: { trailId: id } });
+    await prisma.feedback.deleteMany({ where: { trailId: id } });
+    await prisma.trail.delete({ where: { id } });
+    res.json({ message: 'Deleted' });
+  } catch (err) { res.status(500).json({ error: 'Erro' }); }
+});
+
+app.delete('/events/:id', async (req, res) => {
+  try {
+    await prisma.event.delete({ where: { id: Number(req.params.id) } });
+    res.json({ message: 'Deleted' });
+  } catch (err) { res.status(500).json({ error: 'Erro' }); }
+});
+
 // ---- Feedbacks ----
 app.get('/trails/:id/feedbacks', async (req, res) => {
   try {
@@ -164,18 +193,20 @@ app.post('/trails/:id/feedbacks', async (req, res) => {
     const { userId, rating, comments } = req.body;
     const feedback = await prisma.feedback.create({
       data: {
-        trailId: Number(req.params.id),
         userId: Number(userId),
+        trailId: Number(req.params.id),
         rating: Number(rating),
-        comments,
-      },
+        comments: comments || null
+      }
     });
-    res.status(201).json(feedback);
+
+    res.json(feedback);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Erro ao criar feedback' });
   }
 });
+
 
 // ---- Seed endpoint (mantido para facilitar) ----
 app.post('/seed', async (req, res) => {

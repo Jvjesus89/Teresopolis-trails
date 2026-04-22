@@ -1,23 +1,89 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-    View, Text, ScrollView, TouchableOpacity, ImageBackground, Image
+    View, Text, ScrollView, TouchableOpacity, ImageBackground, Image, ActivityIndicator, TextInput, Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, FONTS } from '../theme';
 import { styles } from '../styles/TrailDetailScreenStyles';
-import { trails, parks, reviews, events } from '../data/mockData';
 
 type Props = {
-    trailId: string;
+    trailId: string | number;
     onBack: () => void;
     onNavigate: (screen: string, params?: any) => void;
 };
 
+const API_URL = 'https://teresopolis-trails-1.onrender.com';
+
 export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props) {
-    const trail = trails.find(t => t.id === trailId);
-    const park = trail ? parks.find(p => p.id === trail.parkId) : null;
-    const trailReviews = reviews.filter(r => r.trailId === trailId);
-    const trailEvents = events.filter(e => e.trailId === trailId);
+    const [trail, setTrail] = useState<any>(null);
+    const [park, setPark] = useState<any>(null);
+    const [trailReviews, setTrailReviews] = useState<any[]>([]);
+    const [trailEvents, setTrailEvents] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const [userRating, setUserRating] = useState(0);
+    const [userComment, setUserComment] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        const load = async () => {
+            try {
+                const [ts, ps, es, rs] = await Promise.all([
+                    fetch(`${API_URL}/trails`).then(r => r.json()),
+                    fetch(`${API_URL}/parks`).then(r => r.json()),
+                    fetch(`${API_URL}/events`).then(r => r.json()),
+                    fetch(`${API_URL}/trails/${trailId}/feedbacks`).then(r => r.json())
+                ]);
+                const t = Array.isArray(ts) ? ts.find((x: any) => String(x.id) === String(trailId)) : null;
+                setTrail(t);
+                if (t && Array.isArray(ps)) {
+                    setPark(ps.find((x: any) => String(x.id) === String(t.parkId)));
+                }
+                setTrailEvents(Array.isArray(es) ? es.filter((x: any) => String(x.trailId) === String(trailId)) : []);
+                setTrailReviews(Array.isArray(rs) ? rs : []);
+            } catch (e) {
+                console.error(e);
+            } finally {
+                setLoading(false);
+            }
+        };
+        load();
+    }, [trailId]);
+
+    const submitReview = async () => {
+        if (userRating === 0) {
+            Alert.alert('Atenção', 'Selecione uma nota de 1 a 5 estrelas!');
+            return;
+        }
+        setSubmitting(true);
+        try {
+            // Using a mock user id for the demo, since 'user' isn't natively passed in props in all screens yet
+            const userId = 2; // Temporary mock, ideally replace with Auth Context user.id
+            const resp = await fetch(`${API_URL}/trails/${trailId}/feedbacks`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, rating: userRating, comments: userComment })
+            });
+            if (resp.ok) {
+                Alert.alert('Sucesso', 'Sua avaliação foi enviada!');
+                setUserRating(0);
+                setUserComment('');
+                const newReview = await resp.json();
+                setTrailReviews([newReview, ...trailReviews]);
+            } else {
+                Alert.alert('Erro', 'Não foi possível salvar sua avaliação.');
+            }
+        } catch (e) {
+            console.error(e);
+            Alert.alert('Falha', 'Certifique-se de estar conectado.');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    if (loading) {
+        return <View style={styles.centered}><ActivityIndicator size="large" color={COLORS.primary} /></View>;
+    }
 
     if (!trail || !park) {
         return (
@@ -40,7 +106,7 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
     return (
         <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
             {/* Hero */}
-            <ImageBackground source={{ uri: trail.image }} style={styles.hero}>
+            <ImageBackground source={{ uri: trail.image || 'https://images.unsplash.com/photo-1604766038176-736d6d72d652?w=800' }} style={styles.hero}>
                 <View style={styles.heroGradient} />
                 <TouchableOpacity style={styles.heroBackBtn} onPress={onBack}>
                     <Ionicons name="chevron-back" size={24} color={COLORS.white} />
@@ -54,7 +120,7 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.xs }}>
                             <Text style={styles.trailName}>{trail.name}</Text>
                             <View style={[styles.badge, { backgroundColor: diffStyle.bg }]}>
-                                <Text style={[styles.badgeText, { color: diffStyle.text }]}>{trail.difficulty}</Text>
+                                <Text style={[styles.badgeText, { color: diffStyle.text }]}>{trail.difficulty || 'moderada'}</Text>
                             </View>
                         </View>
                         <TouchableOpacity
@@ -66,8 +132,8 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
                         </TouchableOpacity>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                             <Ionicons name="star" size={16} color={COLORS.yellow} />
-                            <Text style={styles.ratingBig}>{trail.rating}</Text>
-                            <Text style={styles.reviewCountSmall}>({trail.reviewCount} avaliações)</Text>
+                            <Text style={styles.ratingBig}>{(trail.rating || 5).toFixed(1)}</Text>
+                            <Text style={styles.reviewCountSmall}>({trail.reviewCount || 0} avaliações)</Text>
                         </View>
                     </View>
                 </View>
@@ -85,17 +151,17 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
                         </View>
                         <View style={styles.statItem}>
                             <Ionicons name="time-outline" size={22} color={COLORS.primary} />
-                            <Text style={styles.statValue}>{Math.floor(trail.duration / 60)}h {trail.duration % 60}m</Text>
+                            <Text style={styles.statValue}>{Math.floor((trail.duration || 0) / 60)}h {(trail.duration || 0) % 60}m</Text>
                             <Text style={styles.statLabel}>duração</Text>
                         </View>
                         <View style={styles.statItem}>
                             <Ionicons name="trending-up" size={22} color={COLORS.primary} />
-                            <Text style={styles.statValue}>{trail.elevation}</Text>
+                            <Text style={styles.statValue}>{trail.elevation || 0}</Text>
                             <Text style={styles.statLabel}>m elevação</Text>
                         </View>
                         <View style={styles.statItem}>
                             <Ionicons name="alert-circle-outline" size={22} color={COLORS.primary} />
-                            <Text style={[styles.statValue, { fontSize: 16, textTransform: 'capitalize' }]}>{trail.difficulty}</Text>
+                            <Text style={[styles.statValue, { fontSize: 16, textTransform: 'capitalize' }]}>{trail.difficulty || 'Moderada'}</Text>
                             <Text style={styles.statLabel}>nível</Text>
                         </View>
                     </View>
@@ -117,7 +183,7 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
                                         <Text style={styles.badgeText}>{event.type}</Text>
                                     </View>
                                     <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
-                                        {new Date(event.date).toLocaleDateString('pt-BR')}
+                                        {new Date(event.eventDate).toLocaleDateString('pt-BR')}
                                     </Text>
                                 </View>
                                 <Text style={{ fontWeight: FONTS.semibold, color: COLORS.text, marginBottom: 4 }}>{event.title}</Text>
@@ -127,30 +193,58 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
                     </View>
                 )}
 
+                {/* Submit Review */}
+                <View style={styles.sectionCard}>
+                    <Text style={styles.cardTitle}>Deixe sua Avaliação</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: SPACING.md }}>
+                        {[1, 2, 3, 4, 5].map(i => (
+                            <TouchableOpacity key={i} onPress={() => setUserRating(i)}>
+                                <Ionicons name={i <= userRating ? 'star' : 'star-outline'} size={32} color={i <= userRating ? COLORS.yellow : COLORS.textLight} />
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                    <TextInput
+                        style={{ borderWidth: 1, borderColor: COLORS.borderLight, borderRadius: RADIUS.md, minHeight: 80, padding: SPACING.sm, textAlignVertical: 'top', marginBottom: SPACING.md }}
+                        placeholder="Escreva como foi sua experiência..."
+                        multiline
+                        value={userComment}
+                        onChangeText={setUserComment}
+                    />
+                    <TouchableOpacity
+                        style={{ backgroundColor: COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.sm, alignItems: 'center' }}
+                        onPress={submitReview}
+                    >
+                        {submitting ? <ActivityIndicator color={COLORS.white} /> : <Text style={{ color: COLORS.white, fontWeight: FONTS.bold }}>Enviar Avaliação</Text>}
+                    </TouchableOpacity>
+                </View>
+
                 {/* Reviews */}
                 <View style={styles.sectionCard}>
                     <Text style={styles.cardTitle}>Avaliações</Text>
-                    {trailReviews.length > 0 ? trailReviews.map(review => (
-                        <View key={review.id} style={styles.reviewItem}>
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACING.xs }}>
-                                <Text style={{ fontWeight: FONTS.semibold, color: COLORS.text }}>{review.userName}</Text>
-                                <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
-                                    {new Date(review.date).toLocaleDateString('pt-BR')}
-                                </Text>
+                    {trailReviews.length > 0 ? trailReviews.map(review => {
+                        const rName = review.user?.name || review.userName || 'Visitante';
+                        return (
+                            <View key={review.id} style={styles.reviewItem}>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: SPACING.xs }}>
+                                    <Text style={{ fontWeight: FONTS.semibold, color: COLORS.text }}>{rName}</Text>
+                                    <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
+                                        {new Date(review.createdAt || review.date).toLocaleDateString('pt-BR')}
+                                    </Text>
+                                </View>
+                                <View style={{ flexDirection: 'row', gap: 2, marginBottom: SPACING.sm }}>
+                                    {[1, 2, 3, 4, 5].map(i => (
+                                        <Ionicons
+                                            key={i}
+                                            name={i <= review.rating ? 'star' : 'star-outline'}
+                                            size={14}
+                                            color={i <= review.rating ? COLORS.yellow : COLORS.textLight}
+                                        />
+                                    ))}
+                                </View>
+                                <Text style={{ fontSize: 14, color: COLORS.textSecondary, lineHeight: 20 }}>{review.comments || review.comment}</Text>
                             </View>
-                            <View style={{ flexDirection: 'row', gap: 2, marginBottom: SPACING.sm }}>
-                                {[1, 2, 3, 4, 5].map(i => (
-                                    <Ionicons
-                                        key={i}
-                                        name={i <= review.rating ? 'star' : 'star-outline'}
-                                        size={14}
-                                        color={i <= review.rating ? COLORS.yellow : COLORS.textLight}
-                                    />
-                                ))}
-                            </View>
-                            <Text style={{ fontSize: 14, color: COLORS.textSecondary, lineHeight: 20 }}>{review.comment}</Text>
-                        </View>
-                    )) : (
+                        )
+                    }) : (
                         <Text style={{ color: COLORS.textMuted, textAlign: 'center', paddingVertical: SPACING.xxl }}>
                             Nenhuma avaliação ainda. Seja o primeiro!
                         </Text>
@@ -176,4 +270,3 @@ export default function TrailDetailScreen({ trailId, onBack, onNavigate }: Props
         </ScrollView>
     );
 }
-
